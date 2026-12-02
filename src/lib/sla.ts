@@ -1,13 +1,23 @@
 import {
-  Agency,
   AuditEvent,
   SlaMetrics,
+  SystemSettings,
   Ticket,
   TicketPriority,
   TicketStatus,
   TriageResult,
+  TriageRule,
 } from "../types/civitas";
-import { sha256Sync, sha256WebCrypto } from "./sha256";
+import { sha256Sync } from "./sha256";
+
+export const CATEGORIES = [
+  "Jalan & Infrastruktur",
+  "Lalu Lintas & Penerangan",
+  "Lingkungan & Kebersihan",
+  "Ketertiban Umum",
+  "Layanan Sosial",
+  "Lainnya",
+];
 
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   NEW: "Baru",
@@ -18,118 +28,46 @@ export const STATUS_LABELS: Record<TicketStatus, string> = {
 };
 
 export const PRIORITY_LABELS: Record<TicketPriority, string> = {
-  LOW: "Rendah",
-  MEDIUM: "Sedang",
+  EMERGENCY: "Darurat",
   HIGH: "Tinggi",
-  URGENT: "Darurat",
+  MEDIUM: "Sedang",
+  LOW: "Rendah",
 };
 
-export const CATEGORY_OPTIONS = [
-  "Jalan & Infrastruktur",
-  "Lalu Lintas & Penerangan",
-  "Lingkungan & Kebersihan",
-  "Ketertiban Umum",
-  "Layanan Sosial",
-  "Lainnya",
-];
+export const PRIORITY_WEIGHT: Record<TicketPriority, number> = {
+  EMERGENCY: 4,
+  HIGH: 3,
+  MEDIUM: 2,
+  LOW: 1,
+};
 
-export const DISTRICT_OPTIONS = [
-  "Kec. Menteng",
-  "Kec. Kebayoran Baru",
-  "Kec. Tebet",
-  "Kec. Tanah Abang",
-  "Kec. Kemayoran",
-  "Kec. Cilandak",
-  "Kec. Setiabudi",
-];
+export const PRIORITY_DEFAULT_SLA_MINUTES: Record<TicketPriority, number> = {
+  EMERGENCY: 240, // 4 jam
+  HIGH: 1440, // 24 jam
+  MEDIUM: 4320, // 3 hari
+  LOW: 10080, // 7 hari
+};
 
-function formatDurationId(ms: number): string {
+export function formatSlaMinutesLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} menit`;
+  if (minutes < 1440) {
+    const hrs = Math.round(minutes / 60);
+    return `${hrs} jam`;
+  }
+  const days = Math.round(minutes / 1440);
+  return `${days} hari`;
+}
+
+export function formatDurationMs(ms: number): string {
   const absMs = Math.abs(ms);
   const totalMinutes = Math.floor(absMs / 60000);
   const days = Math.floor(totalMinutes / (60 * 24));
   const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
   const mins = totalMinutes % 60;
 
-  if (days > 0) {
-    return `${days} hari ${hours} jam`;
-  }
-  if (hours > 0) {
-    return `${hours} jam ${mins} mnt`;
-  }
+  if (days > 0) return `${days} hari ${hours} jam`;
+  if (hours > 0) return `${hours} jam ${mins} mnt`;
   return `${Math.max(1, mins)} menit`;
-}
-
-export function formatSlaHoursLabel(hours: number): string {
-  if (hours >= 24 && hours % 24 === 0) {
-    return `${hours} jam (${hours / 24} hari)`;
-  }
-  return `${hours} jam`;
-}
-
-export function getSlaMetrics(ticket: Ticket, nowMs = Date.now()): SlaMetrics {
-  const createdMs = new Date(ticket.createdAt).getTime();
-  const deadlineMs = new Date(ticket.slaDeadline).getTime();
-  const totalWindow = Math.max(1, deadlineMs - createdMs);
-
-  if (ticket.status === "COMPLETED" || ticket.status === "REJECTED") {
-    const doneMs = ticket.completedAt
-      ? new Date(ticket.completedAt).getTime()
-      : nowMs;
-    const diff = deadlineMs - doneMs;
-    if (diff >= 0) {
-      return {
-        health: "COMPLETED_ONTIME",
-        label: "Tepat Waktu SLA",
-        detail: `Selesai ${formatDurationId(diff)} sebelum tenggat`,
-        remainingMs: diff,
-        elapsedPct: Math.min(
-          100,
-          Math.max(5, Math.round(((doneMs - createdMs) / totalWindow) * 100)),
-        ),
-      };
-    }
-    return {
-      health: "COMPLETED_LATE",
-      label: "Selesai Melewati SLA",
-      detail: `Terlambat ${formatDurationId(diff)} dari tenggat`,
-      remainingMs: diff,
-      elapsedPct: 100,
-    };
-  }
-
-  const remainingMs = deadlineMs - nowMs;
-  const elapsedPct = Math.min(
-    100,
-    Math.max(0, Math.round(((nowMs - createdMs) / totalWindow) * 100)),
-  );
-
-  if (remainingMs <= 0) {
-    return {
-      health: "BREACHED",
-      label: "Melewati Batas SLA",
-      detail: `Terlambat ${formatDurationId(remainingMs)}`,
-      remainingMs,
-      elapsedPct: 100,
-    };
-  }
-
-  if (remainingMs <= totalWindow * 0.25) {
-    return {
-      health: "WARNING",
-      label: "Mendekati Tenggat SLA",
-      detail: `Sisa ${formatDurationId(remainingMs)}`,
-      remainingMs,
-      elapsedPct,
-    };
-  }
-
-  return {
-    health: "SAFE",
-    label: "SLA Terkendali",
-    detail: `Sisa ${formatDurationId(remainingMs)}`,
-    remainingMs,
-    elapsedPct,
-  };
 }
 
 export function formatDateTimeId(isoString: string): string {
@@ -144,127 +82,198 @@ export function formatDateTimeId(isoString: string): string {
   }).format(d);
 }
 
-const URGENT_KEYWORDS = [
-  "darurat",
-  "bahaya",
-  "ambles",
-  "amblas",
-  "kabel putus",
-  "longsor",
-  "banjir",
-  "kecelakaan",
-  "kebocoran",
-  "korsleting",
-  "pohon tumbang",
-  "meledak",
-];
+export function formatShortDateId(isoString: string): string {
+  const d = new Date(isoString);
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+  }).format(d);
+}
 
-const HIGH_KEYWORDS = [
-  "berlubang",
-  "lampu jalan mati",
-  "mati total",
-  "gelap",
-  "tersumbat",
-  "menumpuk",
-  "bau menyengat",
-  "macet",
-  "rusak parah",
-  "tidak mengalir",
-];
+export function getSlaMetrics(
+  ticket: Ticket,
+  slaMethod: SystemSettings["slaMethod"] = "CALENDAR_24_7",
+  nowMs = Date.now(),
+): SlaMetrics {
+  const createdMs = new Date(ticket.createdAt).getTime();
+  const baseDeadlineMs = new Date(ticket.slaDeadline).getTime();
+  const baseWindowMs = Math.max(60_000, baseDeadlineMs - createdMs);
+  // In BUSINESS_HOURS simulation mode, allow a 25% softer effective window
+  const effectiveWindowMs =
+    slaMethod === "BUSINESS_HOURS" ? baseWindowMs * 1.25 : baseWindowMs;
+  const deadlineMs = createdMs + effectiveWindowMs;
 
-const CATEGORY_TO_AGENCY: Record<string, string> = {
-  "Jalan & Infrastruktur": "pupr",
-  "Jalan & Drainase": "pupr",
-  "Lalu Lintas & Penerangan": "dishub",
-  "Lampu Jalan & Lalu Lintas": "dishub",
-  "Lingkungan & Kebersihan": "dlh",
-  "Kebersihan & Persampahan": "dlh",
-  "Ketertiban Umum": "satpolpp",
-  "Layanan Sosial": "dinkes",
-  "Air Bersih & Saluran PDAM": "pdam",
-  "Fasilitas Kesehatan": "dinkes",
-  Lainnya: "pupr",
+  if (ticket.status === "COMPLETED" || ticket.status === "REJECTED") {
+    const doneMs = ticket.completedAt
+      ? new Date(ticket.completedAt).getTime()
+      : new Date(ticket.updatedAt).getTime();
+    const diff = deadlineMs - doneMs;
+    const util = Math.max(
+      1,
+      Math.round(((doneMs - createdMs) / effectiveWindowMs) * 100),
+    );
+    if (diff >= 0) {
+      return {
+        health: "COMPLETED_ONTIME",
+        label: "Selesai Tepat Waktu",
+        shortLabel: "Tepat Waktu",
+        detail: `Selesai ${formatDurationMs(diff)} sebelum tenggat`,
+        utilizationPct: Math.min(100, util),
+        remainingMs: diff,
+        overdueMs: 0,
+      };
+    }
+    return {
+      health: "COMPLETED_LATE",
+      label: "Selesai Terlambat",
+      shortLabel: "Selesai Lambat",
+      detail: `Terlambat ${formatDurationMs(diff)} dari tenggat`,
+      utilizationPct: Math.max(101, util),
+      remainingMs: diff,
+      overdueMs: Math.abs(diff),
+    };
+  }
+
+  const elapsedMs = Math.max(0, nowMs - createdMs);
+  const remainingMs = deadlineMs - nowMs;
+  const utilizationPct = Math.round((elapsedMs / effectiveWindowMs) * 100);
+
+  if (remainingMs <= 0 || utilizationPct >= 100) {
+    const overdueMs = Math.abs(Math.min(0, remainingMs));
+    return {
+      health: "OVERDUE",
+      label: "Terlambat (Overdue)",
+      shortLabel: "Terlambat",
+      detail: `Lewat ${formatDurationMs(overdueMs || 60_000)}`,
+      utilizationPct: Math.max(100, utilizationPct),
+      remainingMs,
+      overdueMs,
+    };
+  }
+
+  if (utilizationPct >= 75) {
+    return {
+      health: "WARNING",
+      label: "Mendekati SLA",
+      shortLabel: "Mendekati",
+      detail: `Sisa ${formatDurationMs(remainingMs)}`,
+      utilizationPct,
+      remainingMs,
+      overdueMs: 0,
+    };
+  }
+
+  return {
+    health: "SAFE",
+    label: "SLA Aman",
+    shortLabel: "Aman",
+    detail: `Sisa ${formatDurationMs(remainingMs)}`,
+    utilizationPct,
+    remainingMs,
+    overdueMs: 0,
+  };
+}
+
+const CATEGORY_FALLBACK: Record<
+  string,
+  { agencyId: string; priority: TicketPriority; urgencyScore: number; slaMinutes: number }
+> = {
+  "Jalan & Infrastruktur": {
+    agencyId: "dpu",
+    priority: "MEDIUM",
+    urgencyScore: 60,
+    slaMinutes: 4320,
+  },
+  "Lalu Lintas & Penerangan": {
+    agencyId: "dishub",
+    priority: "MEDIUM",
+    urgencyScore: 62,
+    slaMinutes: 4320,
+  },
+  "Lingkungan & Kebersihan": {
+    agencyId: "dlh",
+    priority: "MEDIUM",
+    urgencyScore: 58,
+    slaMinutes: 4320,
+  },
+  "Ketertiban Umum": {
+    agencyId: "satpol",
+    priority: "MEDIUM",
+    urgencyScore: 55,
+    slaMinutes: 4320,
+  },
+  "Layanan Sosial": {
+    agencyId: "dinsos",
+    priority: "HIGH",
+    urgencyScore: 76,
+    slaMinutes: 1440,
+  },
+  Lainnya: {
+    agencyId: "dpu",
+    priority: "LOW",
+    urgencyScore: 40,
+    slaMinutes: 10080,
+  },
 };
 
 export function runSmartTriage(
   title: string,
   description: string,
-  category: string,
-  agencies: Agency[],
+  selectedCategory: string,
+  rules: TriageRule[],
 ): TriageResult {
-  const combined = `${title} ${description}`.toLowerCase();
+  const text = `${title} ${description}`.toLowerCase();
+  const activeRules = rules.filter((r) => r.isActive);
+  const matched = activeRules.filter((r) =>
+    text.includes(r.keyword.toLowerCase()),
+  );
 
-  let bestAgency =
-    agencies.find((a) => a.id === CATEGORY_TO_AGENCY[category]) || agencies[0];
-  let matchedKeywords: string[] = [];
-  let maxScore = 0;
-
-  for (const agency of agencies) {
-    const matches = agency.keywords.filter((kw) => combined.includes(kw));
-    if (matches.length > maxScore) {
-      maxScore = matches.length;
-      bestAgency = agency;
-      matchedKeywords = matches;
-    }
+  if (matched.length > 0) {
+    const sorted = [...matched].sort((a, b) => b.urgencyScore - a.urgencyScore);
+    const best = sorted[0];
+    const keywords = sorted.map((m) => m.keyword);
+    return {
+      category: best.category,
+      agencyId: best.agencyId,
+      priority: best.priority,
+      urgencyScore: best.urgencyScore,
+      slaMinutes: best.slaMinutes,
+      matchedKeywords: keywords,
+      reason: `Cocok aturan "${best.keyword}" (Skor ${best.urgencyScore}, Prioritas ${PRIORITY_LABELS[best.priority]}).`,
+    };
   }
 
-  const urgentHits = URGENT_KEYWORDS.filter((kw) => combined.includes(kw));
-  const highHits = HIGH_KEYWORDS.filter((kw) => combined.includes(kw));
-
-  let priority: TicketPriority = "MEDIUM";
-  let slaHours = bestAgency.defaultSlaHours;
-
-  if (urgentHits.length > 0) {
-    priority = "URGENT";
-    slaHours = Math.min(12, Math.round(bestAgency.defaultSlaHours * 0.35));
-  } else if (highHits.length > 0) {
-    priority = "HIGH";
-    slaHours = Math.min(24, Math.round(bestAgency.defaultSlaHours * 0.65));
-  } else if (combined.trim().length < 25) {
-    priority = "LOW";
-    slaHours = bestAgency.defaultSlaHours;
-  }
-
-  const allMatched = [...new Set([...matchedKeywords, ...urgentHits, ...highHits])];
-  const reason =
-    allMatched.length > 0
-      ? `Kata kunci "${allMatched.slice(0, 3).join('", "')}" mengarahkan laporan ke ${bestAgency.shortName}.`
-      : `Diarahkan sesuai kategori ${category} dengan standar SLA instansi.`;
-
+  const fb = CATEGORY_FALLBACK[selectedCategory] || CATEGORY_FALLBACK["Lainnya"];
   return {
-    category,
-    agencyId: bestAgency.id,
-    agencyName: bestAgency.name,
-    agencyCode: bestAgency.code,
-    priority,
-    priorityLabel: PRIORITY_LABELS[priority],
-    slaHours,
-    matchedKeywords: allMatched,
-    reason,
+    category: selectedCategory,
+    agencyId: fb.agencyId,
+    priority: fb.priority,
+    urgencyScore: fb.urgencyScore,
+    slaMinutes: fb.slaMinutes,
+    matchedKeywords: [],
+    reason: `Penetapan standar berdasarkan kategori "${selectedCategory}" (SLA ${formatSlaMinutesLabel(fb.slaMinutes)}).`,
   };
 }
 
 const STOPWORDS = new Set([
   "yang",
-  "dan",
-  "di",
-  "ke",
-  "dari",
-  "pada",
   "untuk",
   "dengan",
   "tidak",
-  "ada",
   "terdapat",
   "dekat",
   "depan",
-  "jalan",
   "warga",
   "mohon",
   "segera",
+  "sekitar",
+  "bagian",
+  "sudah",
+  "karena",
+  "sehingga",
 ]);
 
-function tokenize(text: string): string[] {
+function extractTokens(text: string): string[] {
   return text
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
@@ -277,78 +286,94 @@ export function findSimilarTickets(
   description: string,
   category: string,
   tickets: Ticket[],
+  excludeId?: string,
 ): Ticket[] {
-  const inputTokens = new Set(tokenize(`${title} ${description}`));
+  const inputTokens = new Set(extractTokens(`${title} ${description}`));
   if (inputTokens.size === 0) return [];
 
-  const scored = tickets
-    .filter((t) => t.status !== "REJECTED")
+  return tickets
+    .filter(
+      (t) =>
+        t.id !== excludeId &&
+        (t.status === "NEW" ||
+          t.status === "ACCEPTED" ||
+          t.status === "IN_PROGRESS"),
+    )
     .map((ticket) => {
-      const targetTokens = tokenize(
-        `${ticket.title} ${ticket.description} ${ticket.location}`,
+      const targetTokens = new Set(
+        extractTokens(`${ticket.title} ${ticket.description} ${ticket.location}`),
       );
       let overlap = 0;
-      for (const tok of targetTokens) {
-        if (inputTokens.has(tok)) overlap += 1;
+      for (const tok of inputTokens) {
+        if (targetTokens.has(tok)) overlap += 1;
       }
       const sameCategory = ticket.category === category ? 1 : 0;
-      return { ticket, score: overlap * 2 + sameCategory, overlap };
+      return { ticket, overlap, score: overlap * 2 + sameCategory };
     })
     .filter((item) => item.overlap >= 1 && item.score >= 3)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 2)
+    .slice(0, 3)
     .map((item) => item.ticket);
-
-  return scored;
 }
 
-export function buildAuditPayload(
-  ticketCode: string,
-  event: Omit<AuditEvent, "hash">,
+export function canonicalAuditPayload(
+  payload: Record<string, string | number | boolean | null>,
+  prevHash: string,
 ): string {
-  return [
-    ticketCode,
-    event.id,
-    event.timestamp,
-    event.actorLabel,
-    event.action,
-    event.publicSummary,
-    event.previousHash,
-  ].join("|");
-}
-
-export function sealAuditEvent(
-  ticketCode: string,
-  event: Omit<AuditEvent, "hash">,
-): AuditEvent {
-  const hash = sha256Sync(buildAuditPayload(ticketCode, event));
-  return { ...event, hash };
-}
-
-export async function verifyAuditChain(
-  ticketCode: string,
-  events: AuditEvent[],
-): Promise<{ valid: boolean; verifiedCount: number; failedIndex?: number }> {
-  let expectedPrev = "GENESIS-CIVITAS-2026";
-  for (let i = 0; i < events.length; i++) {
-    const ev = events[i];
-    if (ev.previousHash !== expectedPrev) {
-      return { valid: false, verifiedCount: i, failedIndex: i };
-    }
-    const payload = buildAuditPayload(ticketCode, {
-      id: ev.id,
-      timestamp: ev.timestamp,
-      actorLabel: ev.actorLabel,
-      action: ev.action,
-      publicSummary: ev.publicSummary,
-      internalNote: ev.internalNote,
-      previousHash: ev.previousHash,
-    });
-    const recomputed = await sha256WebCrypto(payload);
-    if (recomputed !== ev.hash) {
-      return { valid: false, verifiedCount: i, failedIndex: i };
-    }
-    expectedPrev = ev.hash;
+  const orderedKeys = Object.keys(payload).sort();
+  const canonical: Record<string, string | number | boolean | null> = {};
+  for (const key of orderedKeys) {
+    canonical[key] = payload[key];
   }
-  return { valid: true, verifiedCount: events.length };
+  return JSON.stringify({ prevHash, payload: canonical });
+}
+
+export function computeAuditHash(
+  payload: Record<string, string | number | boolean | null>,
+  prevHash: string,
+): string {
+  return sha256Sync(canonicalAuditPayload(payload, prevHash));
+}
+
+export interface AuditChainVerification {
+  valid: boolean;
+  totalBlocks: number;
+  brokenSequences: number[];
+  blocks: Array<{
+    event: AuditEvent;
+    prevHashOk: boolean;
+    hashOk: boolean;
+    computedExpectedHash: string;
+  }>;
+}
+
+export function verifyTicketAuditChain(
+  ticketEvents: AuditEvent[],
+): AuditChainVerification {
+  const sorted = [...ticketEvents].sort((a, b) => a.sequence - b.sequence);
+  let expectedPrev = "GENESIS-CIVITAS-2026";
+  const brokenSequences: number[] = [];
+
+  const blocks = sorted.map((ev) => {
+    const computedExpectedHash = computeAuditHash(ev.payload, ev.prevHash);
+    const prevHashOk = ev.prevHash === expectedPrev;
+    const hashOk = ev.currentHash === computedExpectedHash;
+    if (!prevHashOk || !hashOk) {
+      brokenSequences.push(ev.sequence);
+    }
+    expectedPrev = ev.currentHash;
+    return {
+      event: ev,
+      prevHashOk,
+      hashOk,
+      computedExpectedHash,
+    };
+  });
+
+  return {
+    valid: brokenSequences.length === 0 && sorted.length > 0,
+    totalBlocks: sorted.length,
+    brokenSequences,
+    blocks,
+  };
 }

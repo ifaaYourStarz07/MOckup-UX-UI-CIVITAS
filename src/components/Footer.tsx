@@ -1,7 +1,5 @@
-import { AppRoute } from "../types/civitas";
-
 interface FooterProps {
-  onNavigate: (next: AppRoute) => void;
+  onNavigate: (path: string) => void;
 }
 
 export function Footer({ onNavigate }: FooterProps) {
@@ -14,7 +12,7 @@ export function Footer({ onNavigate }: FooterProps) {
               CIVITAS
             </p>
             <p className="text-xs text-[#C6D4F0]">
-              Sistem Integritas &amp; Transparansi Pengaduan Publik
+              Civic Integrity &amp; Transparency System • Prototipe Interaktif
             </p>
           </div>
 
@@ -24,38 +22,38 @@ export function Footer({ onNavigate }: FooterProps) {
           >
             <button
               type="button"
-              onClick={() => onNavigate({ page: "report" })}
+              onClick={() => onNavigate("/report")}
               className="hover:text-white hover:underline cursor-pointer"
             >
               Buat Laporan
             </button>
             <button
               type="button"
-              onClick={() => onNavigate({ page: "track" })}
+              onClick={() => onNavigate("/track")}
               className="hover:text-white hover:underline cursor-pointer"
             >
               Lacak Laporan
             </button>
             <button
               type="button"
-              onClick={() => onNavigate({ page: "transparency" })}
+              onClick={() => onNavigate("/transparency")}
               className="hover:text-white hover:underline cursor-pointer"
             >
               Transparansi
             </button>
             <button
               type="button"
-              onClick={() => onNavigate({ page: "portal" })}
+              onClick={() => onNavigate("/demo")}
               className="hover:text-white hover:underline cursor-pointer"
             >
-              Portal Petugas
+              Demo Portal
             </button>
             <button
               type="button"
-              onClick={() => onNavigate({ page: "login" })}
+              onClick={() => onNavigate("/login")}
               className="hover:text-white hover:underline cursor-pointer"
             >
-              Login Petugas
+              Login Staf
             </button>
           </nav>
         </div>

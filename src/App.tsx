@@ -1,123 +1,227 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { useEffect, useState } from "react";
-import { CivitasProvider } from "./context/CivitasContext";
+import { useCallback, useEffect, useState } from "react";
+import { CivitasProvider, useCivitas } from "./context/CivitasContext";
+import { SimTopBar } from "./components/SimTopBar";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
+import { SidebarLayout } from "./components/SidebarLayout";
 import { ToastContainer } from "./components/ToastContainer";
-import { LandingPage } from "./pages/LandingPage";
-import { ReportPage } from "./pages/ReportPage";
-import { TrackPage } from "./pages/TrackPage";
-import { TransparencyPage } from "./pages/TransparencyPage";
-import { LoginPage } from "./pages/LoginPage";
-import { PortalPage } from "./pages/PortalPage";
-import { AppRoute } from "./types/civitas";
 
-function parseHashRoute(): AppRoute {
-  const hash = window.location.hash.replace(/^#/, "") || "/";
-  if (hash.startsWith("/report")) return { page: "report" };
-  if (hash.startsWith("/track/")) {
-    const code = decodeURIComponent(hash.replace("/track/", "").trim());
-    return { page: "track", code: code || undefined };
-  }
-  if (hash.startsWith("/track")) return { page: "track" };
-  if (hash.startsWith("/transparency")) {
-    const [, query] = hash.split("?");
-    const params = new URLSearchParams(query || "");
-    return {
-      page: "transparency",
-      agencyFilter: params.get("agency") || undefined,
-    };
-  }
-  if (hash.startsWith("/login")) {
-    return { page: "login" };
-  }
-  if (
-    hash.startsWith("/portal") ||
-    hash.startsWith("/demo") ||
-    hash.startsWith("/officer") ||
-    hash.startsWith("/admin")
-  ) {
-    return { page: "portal" };
-  }
-  return { page: "landing" };
+// Public Portal (8 pages)
+import { LandingPage } from "./pages/public/LandingPage";
+import { ReportPage } from "./pages/public/ReportPage";
+import { ReportSuccessPage } from "./pages/public/ReportSuccessPage";
+import { TrackSearchPage } from "./pages/public/TrackSearchPage";
+import { TrackDetailPage } from "./pages/public/TrackDetailPage";
+import { TransparencyPage } from "./pages/public/TransparencyPage";
+import { DemoPage } from "./pages/public/DemoPage";
+import { LoginPage } from "./pages/public/LoginPage";
+
+// Officer Portal (4 pages)
+import { OfficerDashboardPage } from "./pages/officer/OfficerDashboardPage";
+import { OfficerTicketsPage } from "./pages/officer/OfficerTicketsPage";
+import { OfficerTicketDetailPage } from "./pages/officer/OfficerTicketDetailPage";
+import { OfficerProfilePage } from "./pages/officer/OfficerProfilePage";
+
+// Admin Portal (9 pages)
+import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
+import { AdminTicketsPage } from "./pages/admin/AdminTicketsPage";
+import { AdminSlaPage } from "./pages/admin/AdminSlaPage";
+import { AdminEscalationsPage } from "./pages/admin/AdminEscalationsPage";
+import { AdminAgenciesPage } from "./pages/admin/AdminAgenciesPage";
+import { AdminUsersPage } from "./pages/admin/AdminUsersPage";
+import { AdminTriageRulesPage } from "./pages/admin/AdminTriageRulesPage";
+import { AdminAuditLogsPage } from "./pages/admin/AdminAuditLogsPage";
+import { AdminSettingsPage } from "./pages/admin/AdminSettingsPage";
+
+interface ParsedLocation {
+  path: string;
+  query: Record<string, string>;
 }
 
-function routeToHash(route: AppRoute): string {
-  switch (route.page) {
-    case "report":
-      return "#/report";
-    case "track":
-      return route.code
-        ? `#/track/${encodeURIComponent(route.code)}`
-        : "#/track";
-    case "transparency":
-      return route.agencyFilter
-        ? `#/transparency?agency=${encodeURIComponent(route.agencyFilter)}`
-        : "#/transparency";
-    case "login":
-      return "#/login";
-    case "portal":
-      return "#/portal";
-    default:
-      return "#/";
-  }
+function parseHashLocation(): ParsedLocation {
+  const raw = window.location.hash.replace(/^#/, "") || "/";
+  const normalized = raw.startsWith("/") ? raw : `/${raw}`;
+  const [rawPath, rawSearch = ""] = normalized.split("?");
+  const cleanPath =
+    rawPath.length > 1 && rawPath.endsWith("/")
+      ? rawPath.slice(0, -1)
+      : rawPath || "/";
+  const params = new URLSearchParams(rawSearch);
+  const query: Record<string, string> = {};
+  params.forEach((value, key) => {
+    query[key] = value;
+  });
+  return { path: cleanPath, query };
 }
 
-export default function App() {
-  const [route, setRoute] = useState<AppRoute>(parseHashRoute);
+function CivitasAppShell() {
+  const { role, setRole } = useCivitas();
+  const [loc, setLoc] = useState<ParsedLocation>(() => parseHashLocation());
+
+  const syncRoleForPath = useCallback(
+    (nextPath: string) => {
+      if (nextPath.startsWith("/admin")) {
+        setRole("ADMIN");
+      } else if (
+        nextPath === "/officer" ||
+        nextPath === "/officer/tickets" ||
+        nextPath === "/officer/profile"
+      ) {
+        setRole("OFFICER");
+      } else if (
+        nextPath.startsWith("/officer/tickets/") &&
+        role === "PUBLIC"
+      ) {
+        setRole("OFFICER");
+      } else if (
+        nextPath === "/" ||
+        nextPath.startsWith("/report") ||
+        nextPath.startsWith("/track") ||
+        nextPath === "/demo" ||
+        nextPath === "/login"
+      ) {
+        if (role !== "PUBLIC") setRole("PUBLIC");
+      }
+    },
+    [role, setRole],
+  );
 
   useEffect(() => {
     const onHashChange = () => {
-      setRoute(parseHashRoute());
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      const parsed = parseHashLocation();
+      setLoc(parsed);
+      syncRoleForPath(parsed.path);
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
+  }, [syncRoleForPath]);
+
+  // Initial sync if user lands directly on #/admin or #/officer
+  useEffect(() => {
+    syncRoleForPath(loc.path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleNavigate = (next: AppRoute) => {
-    setRoute(next);
-    const nextHash = routeToHash(next);
-    if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
+  const navigate = useCallback(
+    (target: string) => {
+      const normalized = target.startsWith("/") ? target : `/${target}`;
+      const [nextPath] = normalized.split("?");
+      syncRoleForPath(nextPath);
+      if (window.location.hash !== `#${normalized}`) {
+        window.location.hash = `#${normalized}`;
+      } else {
+        setLoc(parseHashLocation());
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [syncRoleForPath],
+  );
+
+  const { path, query } = loc;
+
+  const renderPage = () => {
+    // Public routes
+    if (path === "/") return <LandingPage onNavigate={navigate} />;
+    if (path === "/report") return <ReportPage onNavigate={navigate} />;
+    if (path === "/report/success")
+      return <ReportSuccessPage onNavigate={navigate} />;
+    if (path === "/track") return <TrackSearchPage onNavigate={navigate} />;
+    if (path.startsWith("/track/")) {
+      const code = decodeURIComponent(path.slice("/track/".length));
+      return <TrackDetailPage code={code} onNavigate={navigate} />;
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (path === "/transparency") {
+      return (
+        <TransparencyPage
+          initialAgency={query.agency}
+          onNavigate={navigate}
+        />
+      );
+    }
+    if (path === "/demo") return <DemoPage onNavigate={navigate} />;
+    if (path === "/login") return <LoginPage onNavigate={navigate} />;
+
+    // Officer routes
+    if (path === "/officer")
+      return <OfficerDashboardPage onNavigate={navigate} />;
+    if (path === "/officer/tickets")
+      return <OfficerTicketsPage query={query} onNavigate={navigate} />;
+    if (path.startsWith("/officer/tickets/")) {
+      const ticketId = decodeURIComponent(
+        path.slice("/officer/tickets/".length),
+      );
+      return (
+        <OfficerTicketDetailPage ticketId={ticketId} onNavigate={navigate} />
+      );
+    }
+    if (path === "/officer/profile") return <OfficerProfilePage />;
+
+    // Admin routes
+    if (path === "/admin") return <AdminDashboardPage onNavigate={navigate} />;
+    if (path === "/admin/tickets")
+      return <AdminTicketsPage onNavigate={navigate} />;
+    if (path === "/admin/sla") return <AdminSlaPage onNavigate={navigate} />;
+    if (path === "/admin/escalations")
+      return <AdminEscalationsPage onNavigate={navigate} />;
+    if (path === "/admin/agencies") return <AdminAgenciesPage />;
+    if (path === "/admin/users") return <AdminUsersPage />;
+    if (path === "/admin/triage-rules") return <AdminTriageRulesPage />;
+    if (path === "/admin/audit-logs")
+      return <AdminAuditLogsPage query={query} />;
+    if (path === "/admin/settings") return <AdminSettingsPage />;
+
+    // Fallback
+    return <LandingPage onNavigate={navigate} />;
   };
 
+  const isAdminLayout =
+    path.startsWith("/admin") ||
+    (role === "ADMIN" && path.startsWith("/officer/tickets/"));
+
+  const isOfficerLayout =
+    !isAdminLayout &&
+    (path.startsWith("/officer") ||
+      (role === "OFFICER" && path === "/transparency"));
+
+  return (
+    <div className="min-h-screen bg-[#F6F8FC] text-[#010038] flex flex-col">
+      <SimTopBar onNavigate={navigate} />
+
+      {isAdminLayout ? (
+        <SidebarLayout
+          mode="ADMIN"
+          currentPath={path}
+          currentQuery={query}
+          onNavigate={navigate}
+        >
+          {renderPage()}
+        </SidebarLayout>
+      ) : isOfficerLayout ? (
+        <SidebarLayout
+          mode="OFFICER"
+          currentPath={path}
+          currentQuery={query}
+          onNavigate={navigate}
+        >
+          {renderPage()}
+        </SidebarLayout>
+      ) : (
+        <>
+          <Navbar currentPath={path} onNavigate={navigate} />
+          <main className="flex-1">{renderPage()}</main>
+          <Footer onNavigate={navigate} />
+        </>
+      )}
+
+      <ToastContainer />
+    </div>
+  );
+}
+
+export default function App() {
   return (
     <CivitasProvider>
-      <div className="flex min-h-screen flex-col bg-[#F6F8FC] text-[#010038]">
-        <Navbar route={route} onNavigate={handleNavigate} />
-
-        <main className="flex-1">
-          {route.page === "landing" && (
-            <LandingPage onNavigate={handleNavigate} />
-          )}
-          {route.page === "report" && (
-            <ReportPage onNavigate={handleNavigate} />
-          )}
-          {route.page === "track" && (
-            <TrackPage initialCode={route.code} onNavigate={handleNavigate} />
-          )}
-          {route.page === "transparency" && (
-            <TransparencyPage
-              initialAgencyFilter={route.agencyFilter}
-              onNavigate={handleNavigate}
-            />
-          )}
-          {route.page === "login" && <LoginPage onNavigate={handleNavigate} />}
-          {route.page === "portal" && (
-            <PortalPage onNavigate={handleNavigate} />
-          )}
-        </main>
-
-        <Footer onNavigate={handleNavigate} />
-        <ToastContainer />
-      </div>
+      <CivitasAppShell />
     </CivitasProvider>
   );
 }
