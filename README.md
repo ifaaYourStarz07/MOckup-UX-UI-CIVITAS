@@ -1,13 +1,51 @@
-# CIVITAS — Complete Interactive UI/UX Mockup
+<div align="center">
 
-Prototipe interaktif menyeluruh untuk memvisualisasikan seluruh alur kerja, role, dan fitur PRD CIVITAS menggunakan mock data lokal (tanpa backend/database).
+# CIVITAS
 
-## Menjalankan Mockup
+### Laporan warga yang tidak bisa diabaikan.
 
-```bash
-cd mockup
-pnpm install
-pnpm dev
-```
+Platform pengaduan publik dengan **klasifikasi otomatis**, **SLA countdown yang terbuka untuk umum**,<br>
+dan **riwayat berantai SHA-256** yang bisa diverifikasi siapa pun.
 
-Buka `http://localhost:3001` di browser. Gunakan **Role Switcher** di bar paling atas untuk berpindah antara mode **Warga (Public)**, **Petugas (Officer)**, dan **Admin** kapan saja.
+<br>
+
+![Techcomfest 2027](https://img.shields.io/badge/Techcomfest-2027-14213D?style=for-the-badge&labelColor=000000)
+![Sub-Tema](https://img.shields.io/badge/Sub--Tema_1-Smart_Governance-FCA311?style=for-the-badge&labelColor=14213D)
+![SDG 16](https://img.shields.io/badge/SDG-16-14213D?style=for-the-badge&labelColor=FCA311)
+
+![React](https://img.shields.io/badge/React-14213D?style=flat-square&logo=react&logoColor=FCA311)
+![TypeScript](https://img.shields.io/badge/TypeScript-14213D?style=flat-square&logo=typescript&logoColor=FCA311)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-14213D?style=flat-square&logo=tailwindcss&logoColor=FCA311)
+![Supabase](https://img.shields.io/badge/Supabase-14213D?style=flat-square&logo=supabase&logoColor=FCA311)
+![Vercel](https://img.shields.io/badge/Vercel-14213D?style=flat-square&logo=vercel&logoColor=FCA311)
+
+[**Buka Aplikasi**](#) &nbsp;·&nbsp; [**Video Demo**](#) &nbsp;·&nbsp; [**Cara Kerja**](#-cara-kerja) &nbsp;·&nbsp; [**Fitur**](#-fitur-utama)
+
+</div>
+
+<br>
+
+---
+
+## Masalah
+
+Kabel listrik putus, jalan berlubang, sampah menumpuk. Warga sudah melapor, lalu laporan itu menghilang.
+
+| Yang terjadi sekarang | Akibatnya |
+| --- | --- |
+| Tidak ada tenggat penanganan yang jelas | Laporan darurat menunggu sama lama dengan laporan biasa |
+| Laporan dilempar dari satu instansi ke instansi lain | Tidak ada yang bertanggung jawab |
+| Warga tidak tahu laporannya sampai di mana | Kepercayaan pada layanan publik turun |
+| Riwayat penanganan bisa diubah tanpa jejak | Keterlambatan mudah disembunyikan |
+
+## Solusi
+
+Civitas mengubah setiap laporan menjadi **tiket terstruktur** yang punya prioritas, tenggat, penanggung jawab, dan riwayat yang tidak bisa dimanipulasi. Semuanya dapat dipantau publik.
+
+<div align="center">
+
+| 🎯 **Efisien** | ⏱️ **Akuntabel** | 🔐 **Transparan** |
+| :---: | :---: | :---: |
+| Prioritas dan instansi tujuan ditentukan otomatis | Tenggat SLA terlihat oleh semua orang | Riwayat berantai SHA-256 dengan tombol verifikasi |
+
+</div>
