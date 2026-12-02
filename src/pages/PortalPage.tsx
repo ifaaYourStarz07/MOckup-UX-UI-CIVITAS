@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRightLeft,
   CheckCircle2,
   ExternalLink,
   Lock,
+  LogOut,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
@@ -21,13 +22,33 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
   const {
     tickets,
     agencies,
+    role,
+    loggedInEmail,
+    logout,
     getAgencyById,
     updateTicketStatus,
     transferTicket,
     resetDemoData,
+    pushToast,
   } = useCivitas();
 
-  const [officerAgencyId, setOfficerAgencyId] = useState<string>("ALL");
+  const [officerAgencyId, setOfficerAgencyId] = useState<string>(() =>
+    role === "OFFICER" ? "dishub" : "ALL",
+  );
+
+  useEffect(() => {
+    if (role === "OFFICER") {
+      setOfficerAgencyId("dishub");
+    } else if (role === "ADMIN") {
+      setOfficerAgencyId("ALL");
+    }
+  }, [role]);
+
+  const visibleTickets = useMemo(() => {
+    if (officerAgencyId === "ALL") return tickets;
+    return tickets.filter((t) => t.agencyId === officerAgencyId);
+  }, [tickets, officerAgencyId]);
+
   const [selectedTicketId, setSelectedTicketId] = useState<string>(
     tickets[1]?.id || tickets[0]?.id || "",
   );
@@ -35,31 +56,24 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
   const [nextStatus, setNextStatus] = useState<TicketStatus>("IN_PROGRESS");
   const [publicSummary, setPublicSummary] = useState("");
   const [internalNote, setInternalNote] = useState("");
-  const [targetAgencyId, setTargetAgencyId] = useState("dishub");
+  const [targetAgencyId, setTargetAgencyId] = useState("pupr");
   const [transferReason, setTransferReason] = useState("");
   const [feedback, setFeedback] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
-
-  const visibleTickets = useMemo(() => {
-    if (officerAgencyId === "ALL") return tickets;
-    return tickets.filter((t) => t.agencyId === officerAgencyId);
-  }, [tickets, officerAgencyId]);
 
   const activeTicket =
     visibleTickets.find((t) => t.id === selectedTicketId) || visibleTickets[0];
 
   const actorLabel =
     officerAgencyId === "ALL"
-      ? "Koordinator Inspektorat Daerah"
+      ? "Admin Inspektorat Daerah"
       : `Petugas ${getAgencyById(officerAgencyId)?.shortName || "Instansi"}`;
 
   const handleStatusUpdate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeTicket) return;
     if (publicSummary.trim().length < 10) {
-      setErrorMsg(
-        "Catatan pembaruan publik wajib diisi minimal 10 karakter agar warga memahami progres.",
-      );
+      setErrorMsg("Catatan publik minimal 10 karakter agar jelas bagi warga.");
       return;
     }
 
@@ -77,21 +91,23 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
     setPublicSummary("");
     setInternalNote("");
     setFeedback(
-      `Status ${activeTicket.code} diperbarui dan blok SHA-256 baru telah disegel.`,
+      `Status ${activeTicket.code} diperbarui dan blok SHA-256 baru disegel.`,
     );
+    pushToast({
+      title: `Status ${activeTicket.code} diperbarui`,
+      variant: "success",
+    });
   };
 
   const handleTransferSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeTicket) return;
     if (targetAgencyId === activeTicket.agencyId) {
-      setErrorMsg("Pilih instansi tujuan yang berbeda dari instansi saat ini.");
+      setErrorMsg("Pilih instansi tujuan yang berbeda.");
       return;
     }
     if (transferReason.trim().length < 12) {
-      setErrorMsg(
-        "Alasan pengalihan wajib diisi jelas (minimal 12 karakter) untuk transparansi publik.",
-      );
+      setErrorMsg("Alasan pengalihan wajib diisi minimal 12 karakter.");
       return;
     }
 
@@ -106,8 +122,13 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
     setTransferReason("");
     setInternalNote("");
     setFeedback(
-      `${activeTicket.code} berhasil dialihkan tanpa me-reset tenggat SLA awal.`,
+      `${activeTicket.code} dialihkan tanpa me-reset tenggat SLA awal.`,
     );
+    pushToast({
+      title: `Tiket ${activeTicket.code} dialihkan`,
+      description: "Tenggat waktu SLA awal tetap berjalan.",
+      variant: "info",
+    });
   };
 
   return (
@@ -124,18 +145,18 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
             Kembali ke Beranda
           </button>
           <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#010038]">
-            Portal Petugas &amp; Simulasi Operasional
+            {role === "ADMIN" ? "Portal Admin & Inspektorat" : "Portal Kerja Petugas"}
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-[#4C5775]">
-            Simulasikan tindakan petugas instansi secara langsung. Setiap aksi
-            menambah blok hash SHA-256, menjaga SLA tetap berjalan saat
-            dialihkan, dan memisahkan catatan internal dari tampilan publik.
+          <p className="mt-1.5 text-sm text-[#4C5775]">
+            {loggedInEmail
+              ? `Masuk sebagai ${loggedInEmail} · Peran ${role === "ADMIN" ? "Admin" : "Officer"}.`
+              : "Mode simulasi operasional. Pembaruan status otomatis disegel SHA-256."}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
-            aria-label="Pilih peran instansi petugas"
+            aria-label="Pilih lingkup instansi"
             value={officerAgencyId}
             onChange={(e) => {
               setOfficerAgencyId(e.target.value);
@@ -144,10 +165,10 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
             }}
             className="h-10 rounded-lg border border-[#DCE3F1] bg-white px-3 text-xs font-semibold text-[#010038] focus:border-[#537EC5] focus:outline-none"
           >
-            <option value="ALL">Peran: Inspektorat (Semua Instansi)</option>
+            <option value="ALL">Admin / Semua Instansi</option>
             {agencies.map((ag) => (
               <option key={ag.id} value={ag.id}>
-                Peran: Petugas {ag.shortName}
+                Petugas {ag.shortName}
               </option>
             ))}
           </select>
@@ -162,15 +183,37 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
             className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#DCE3F1] bg-white px-3.5 text-xs font-semibold text-[#4C5775] hover:border-[#537EC5] hover:text-[#010038] whitespace-nowrap cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Reset Simulasi
+            Reset Data
           </button>
+
+          {loggedInEmail ? (
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                onNavigate({ page: "login" });
+              }}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#DCE3F1] bg-white px-3.5 text-xs font-semibold text-[#B42318] hover:border-[#B42318]/40 whitespace-nowrap cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Keluar
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: "login" })}
+              className="inline-flex h-10 items-center rounded-lg bg-[#293A80] px-4 text-xs font-semibold text-white hover:bg-[#010038] whitespace-nowrap cursor-pointer"
+            >
+              Login Petugas
+            </button>
+          )}
         </div>
       </div>
 
       {/* Main Split Workspace */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left Queue 5 Columns */}
-        <div className="lg:col-span-5 rounded-xl border border-[#DCE3F1] bg-white overflow-hidden">
+        <div className="lg:col-span-5 rounded-2xl border border-[#DCE3F1] bg-white overflow-hidden">
           <div className="border-b border-[#DCE3F1] bg-[#F6F8FC] px-5 py-3.5 flex items-center justify-between">
             <h2 className="font-display text-sm font-bold text-[#010038]">
               Antrean Tiket ({visibleTickets.length})
@@ -178,7 +221,7 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
             <span className="text-xs text-[#4C5775]">{actorLabel}</span>
           </div>
 
-          <div className="divide-y divide-[#EDF1F8] max-h-[640px] overflow-y-auto">
+          <div className="divide-y divide-[#EDF1F8] max-h-[620px] overflow-y-auto">
             {visibleTickets.map((t) => {
               const selected = activeTicket?.id === t.id;
               const sla = getSlaMetrics(t);
@@ -224,7 +267,7 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
         {/* Right Action Workbench 7 Columns */}
         {activeTicket ? (
           <div className="lg:col-span-7 space-y-6">
-            <div className="rounded-xl border border-[#DCE3F1] bg-white p-6 space-y-5">
+            <div className="rounded-2xl border border-[#DCE3F1] bg-white p-6 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EDF1F8] pb-4">
                 <div>
                   <div className="flex items-center gap-2 text-xs text-[#4C5775]">
@@ -232,15 +275,13 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       {activeTicket.code}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>
-                      {getAgencyById(activeTicket.agencyId)?.name}
-                    </span>
+                    <span>{getAgencyById(activeTicket.agencyId)?.name}</span>
                   </div>
                   <h2 className="mt-1 font-display text-xl font-bold text-[#010038]">
                     {activeTicket.title}
                   </h2>
                   <p className="mt-1 text-xs text-[#4C5775]">
-                    Lokasi: {activeTicket.location} ({activeTicket.district})
+                    {activeTicket.location} ({activeTicket.district})
                   </p>
                 </div>
 
@@ -251,31 +292,29 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                   }
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3F1] px-3 py-1.5 text-xs font-semibold text-[#293A80] hover:border-[#537EC5] whitespace-nowrap cursor-pointer"
                 >
-                  Lihat Tampilan Publik
+                  Tampilan Publik
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
 
-              {/* Officer-only Reporter Info */}
-              <div className="rounded-lg border border-[#DCE3F1] bg-[#F6F8FC] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE3F1] bg-[#F6F8FC] px-4 py-3 text-xs">
                 <div className="flex items-center gap-2 text-[#010038]">
                   <Lock className="h-3.5 w-3.5 text-[#537EC5]" aria-hidden="true" />
                   <span>
-                    Identitas Pelapor (Khusus Petugas):{" "}
+                    Pelapor:{" "}
                     <strong>
                       {activeTicket.isAnonymous
-                        ? "Pelapor Anonim"
-                        : `${activeTicket.reporterName || "Warga"} (${activeTicket.reporterContact || "tanpa kontak"})`}
+                        ? "Anonim"
+                        : `${activeTicket.reporterName || "Warga"} (${activeTicket.reporterContact || "-"})`}
                     </strong>
                   </span>
                 </div>
                 <span className="font-mono text-[#4C5775] tabular-nums">
-                  Tenggat SLA: {formatDateTimeId(activeTicket.slaDeadline)}
+                  SLA: {formatDateTimeId(activeTicket.slaDeadline)}
                 </span>
               </div>
 
-              {/* Mode Switcher */}
-              <div className="flex items-center gap-1 rounded-lg bg-[#F6F8FC] p-1 border border-[#DCE3F1] w-fit">
+              <div className="flex items-center gap-1 rounded-lg border border-[#DCE3F1] bg-[#F6F8FC] p-1 w-fit">
                 <button
                   type="button"
                   onClick={() => {
@@ -288,7 +327,7 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       : "text-[#4C5775] hover:text-[#010038]"
                   }`}
                 >
-                  Perbarui Status Penanganan
+                  Perbarui Status
                 </button>
                 <button
                   type="button"
@@ -303,19 +342,19 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                   }`}
                 >
                   <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  Alihkan ke Instansi Lain
+                  Alihkan Instansi
                 </button>
               </div>
 
               {feedback && (
-                <div className="flex items-center gap-2 rounded-lg border border-[#157A4B]/30 bg-[#F3FAF6] px-4 py-3 text-xs font-semibold text-[#157A4B]">
+                <div className="flex items-center gap-2 rounded-xl border border-[#157A4B]/30 bg-[#F3FAF6] px-4 py-3 text-xs font-semibold text-[#157A4B]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{feedback}</span>
                 </div>
               )}
 
               {errorMsg && (
-                <div className="rounded-lg border border-[#B42318]/30 bg-[#FEF3F2] px-4 py-3 text-xs font-semibold text-[#B42318]">
+                <div className="rounded-xl border border-[#B42318]/30 bg-[#FEF3F2] px-4 py-3 text-xs font-semibold text-[#B42318]">
                   {errorMsg}
                 </div>
               )}
@@ -327,7 +366,7 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       htmlFor="portal-status"
                       className="block text-xs font-semibold text-[#010038]"
                     >
-                      Tahap Status Berikutnya
+                      Status Berikutnya
                     </label>
                     <select
                       id="portal-status"
@@ -337,18 +376,10 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       }
                       className="mt-1.5 h-10 w-full rounded-lg border border-[#DCE3F1] bg-[#F6F8FC] px-3 text-sm text-[#010038] focus:border-[#537EC5] focus:bg-white focus:outline-none"
                     >
-                      <option value="ACCEPTED">
-                        Diterima — Verifikasi Instansi
-                      </option>
-                      <option value="IN_PROGRESS">
-                        Diproses — Tindak Lanjut Lapangan
-                      </option>
-                      <option value="COMPLETED">
-                        Selesai — Laporan Dituntaskan
-                      </option>
-                      <option value="REJECTED">
-                        Ditolak — Tidak Memenuhi Kriteria (Wajib Alasan)
-                      </option>
+                      <option value="ACCEPTED">Diterima</option>
+                      <option value="IN_PROGRESS">Diproses di Lapangan</option>
+                      <option value="COMPLETED">Selesai</option>
+                      <option value="REJECTED">Ditolak (Wajib Alasan)</option>
                     </select>
                   </div>
 
@@ -357,14 +388,14 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       htmlFor="portal-public-note"
                       className="block text-xs font-semibold text-[#010038]"
                     >
-                      Catatan Publik (Tampil pada Pelacakan &amp; Dikunci SHA-256)
+                      Catatan Publik (Dikunci SHA-256)
                     </label>
                     <textarea
                       id="portal-public-note"
                       rows={3}
                       value={publicSummary}
                       onChange={(e) => setPublicSummary(e.target.value)}
-                      placeholder="Contoh: Tim teknis telah mengganti panel dan melakukan uji nyala di lokasi..."
+                      placeholder="Tuliskan progres atau hasil penanganan yang tampil ke warga..."
                       className="mt-1.5 w-full rounded-lg border border-[#DCE3F1] bg-[#F6F8FC] p-3 text-sm text-[#010038] focus:border-[#537EC5] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -374,15 +405,14 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       htmlFor="portal-internal-note"
                       className="block text-xs font-semibold text-[#010038]"
                     >
-                      Catatan Internal Petugas (Opsional — Disembunyikan dari
-                      Publik)
+                      Catatan Internal (Rahasia Petugas)
                     </label>
                     <input
                       id="portal-internal-note"
                       type="text"
                       value={internalNote}
                       onChange={(e) => setInternalNote(e.target.value)}
-                      placeholder="Catatan koordinasi internal lintas bidang..."
+                      placeholder="Opsional, tidak tampil di halaman publik"
                       className="mt-1.5 h-10 w-full rounded-lg border border-[#DCE3F1] bg-[#F6F8FC] px-3 text-sm text-[#010038] focus:border-[#537EC5] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -397,10 +427,8 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                 </form>
               ) : (
                 <form onSubmit={handleTransferSubmit} className="space-y-4">
-                  <div className="rounded-lg border border-[#F39422]/40 bg-[#FFF8EE] p-3.5 text-xs text-[#7C4706]">
-                    Pengalihan antarinstansi menambah{" "}
-                    <strong>Transfer Count</strong> dan{" "}
-                    <strong>tidak me-reset tenggat waktu SLA</strong> (
+                  <div className="rounded-xl border border-[#F39422]/40 bg-[#FFF9F0] p-3.5 text-xs text-[#7C4706]">
+                    Pengalihan instansi tidak me-reset tenggat SLA awal (
                     {formatDateTimeId(activeTicket.slaDeadline)}).
                   </div>
 
@@ -409,7 +437,7 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       htmlFor="portal-target-agency"
                       className="block text-xs font-semibold text-[#010038]"
                     >
-                      Instansi Tujuan Pengalihan
+                      Instansi Tujuan
                     </label>
                     <select
                       id="portal-target-agency"
@@ -423,10 +451,7 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                           value={ag.id}
                           disabled={ag.id === activeTicket.agencyId}
                         >
-                          {ag.name}{" "}
-                          {ag.id === activeTicket.agencyId
-                            ? "(Instansi Saat Ini)"
-                            : ""}
+                          {ag.name}
                         </option>
                       ))}
                     </select>
@@ -437,14 +462,14 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       htmlFor="portal-transfer-reason"
                       className="block text-xs font-semibold text-[#010038]"
                     >
-                      Alasan Pengalihan Wajib (Terbuka untuk Publik)
+                      Alasan Pengalihan (Terbuka untuk Publik)
                     </label>
                     <textarea
                       id="portal-transfer-reason"
                       rows={3}
                       value={transferReason}
                       onChange={(e) => setTransferReason(e.target.value)}
-                      placeholder="Jelaskan dasar kewenangan mengapa tiket dialihkan ke instansi tujuan..."
+                      placeholder="Jelaskan dasar kewenangan instansi tujuan..."
                       className="mt-1.5 w-full rounded-lg border border-[#DCE3F1] bg-[#F6F8FC] p-3 text-sm text-[#010038] focus:border-[#537EC5] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -454,16 +479,15 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#293A80] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#010038] cursor-pointer"
                   >
                     <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-                    Konfirmasi Pengalihan Instansi
+                    Konfirmasi Pengalihan
                   </button>
                 </form>
               )}
             </div>
 
-            {/* Internal + Public Audit Preview */}
-            <div className="rounded-xl border border-[#DCE3F1] bg-white p-6 space-y-4">
+            <div className="rounded-2xl border border-[#DCE3F1] bg-white p-6 space-y-4">
               <h3 className="font-display text-sm font-bold text-[#010038]">
-                Riwayat Lengkap (Termasuk Catatan Internal Petugas)
+                Riwayat Lengkap (Termasuk Catatan Internal)
               </h3>
               <ol className="space-y-4">
                 {activeTicket.auditTrail.map((ev) => (
@@ -483,9 +507,8 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
                       {ev.publicSummary}
                     </p>
                     {ev.internalNote && (
-                      <p className="mt-1.5 rounded bg-[#F6F8FC] px-2.5 py-1.5 text-xs text-[#293A80]">
-                        <strong>Catatan Internal (Rahasia):</strong>{" "}
-                        {ev.internalNote}
+                      <p className="mt-1.5 rounded-lg bg-[#F6F8FC] px-3 py-2 text-xs text-[#293A80]">
+                        <strong>Catatan Internal:</strong> {ev.internalNote}
                       </p>
                     )}
                   </li>
@@ -494,12 +517,13 @@ export function PortalPage({ onNavigate }: PortalPageProps) {
             </div>
           </div>
         ) : (
-          <div className="lg:col-span-7 rounded-xl border border-[#DCE3F1] bg-white p-10 text-center">
+          <div className="lg:col-span-7 rounded-2xl border border-[#DCE3F1] bg-white p-10 text-center">
             <p className="font-display text-base font-bold text-[#010038]">
-              Tidak ada tiket pada instansi ini
+              Belum ada tiket pada instansi ini
             </p>
             <p className="mt-1 text-xs text-[#4C5775]">
-              Pilih peran Inspektorat untuk melihat seluruh antrean laporan.
+              Pilih &ldquo;Admin / Semua Instansi&rdquo; untuk melihat seluruh
+              laporan.
             </p>
           </div>
         )}

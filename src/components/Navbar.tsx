@@ -1,21 +1,28 @@
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { AppRoute } from "../types/civitas";
+import { useCivitas } from "../context/CivitasContext";
 
 interface NavbarProps {
   route: AppRoute;
   onNavigate: (next: AppRoute) => void;
 }
 
-const NAV_ITEMS: Array<{ label: string; page: AppRoute["page"] }> = [
-  { label: "Beranda", page: "landing" },
-  { label: "Lacak Laporan", page: "track" },
-  { label: "Transparansi", page: "transparency" },
-  { label: "Portal Petugas", page: "portal" },
-];
-
 export function Navbar({ route, onNavigate }: NavbarProps) {
+  const { loggedInEmail, role } = useCivitas();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems: Array<{ label: string; page: AppRoute["page"] }> = [
+    { label: "Beranda", page: "landing" },
+    { label: "Lacak Laporan", page: "track" },
+    { label: "Transparansi", page: "transparency" },
+    loggedInEmail
+      ? {
+          label: role === "ADMIN" ? "Portal Admin" : "Portal Petugas",
+          page: "portal",
+        }
+      : { label: "Login Petugas", page: "login" },
+  ];
 
   const handleNav = (next: AppRoute) => {
     setMobileOpen(false);
@@ -58,16 +65,18 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
           CIVITAS
         </button>
 
-        {/* Zone 2: Clean single-line text navigation links */}
+        {/* Zone 2: 4 clear single-line text navigation links */}
         <nav
           aria-label="Navigasi utama"
           className="hidden md:flex items-center gap-7"
         >
-          {NAV_ITEMS.map((item) => {
-            const active = route.page === item.page;
+          {navItems.map((item) => {
+            const active =
+              route.page === item.page ||
+              (item.page === "login" && route.page === "portal");
             return (
               <button
-                key={item.page}
+                key={item.label}
                 type="button"
                 onClick={() => handleNav({ page: item.page } as AppRoute)}
                 className={`relative py-1 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
@@ -114,11 +123,11 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
       {mobileOpen && (
         <div className="border-t border-[#DCE3F1] bg-white px-4 py-4 md:hidden">
           <div className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = route.page === item.page;
               return (
                 <button
-                  key={item.page}
+                  key={item.label}
                   type="button"
                   onClick={() => handleNav({ page: item.page } as AppRoute)}
                   className={`flex min-h-[44px] items-center rounded-lg px-3 text-left text-sm font-medium transition-colors cursor-pointer ${

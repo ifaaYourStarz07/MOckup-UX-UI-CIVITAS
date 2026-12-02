@@ -3,31 +3,47 @@ import {
   Agency,
   AuditEvent,
   Ticket,
+  TicketAttachment,
   TicketStatus,
+  ToastMessage,
+  UserRole,
 } from "../types/civitas";
 import { createSeedTickets, SEED_AGENCIES } from "../data/seedData";
 import { runSmartTriage, sealAuditEvent } from "../lib/sla";
 
-const STORAGE_KEY = "civitas_prototype_tickets_v1";
+const STORAGE_KEY = "civitas_prototype_tickets_v2";
 
 export interface CreateTicketInput {
   title: string;
   description: string;
   category: string;
   location: string;
-  district: string;
+  kelurahan: string;
+  rtRw?: string;
+  district?: string;
   isAnonymous: boolean;
   reporterName?: string;
   reporterContact?: string;
   evidenceImage?: string;
   evidenceCaption?: string;
+  attachments?: TicketAttachment[];
 }
 
 interface CivitasContextValue {
   tickets: Ticket[];
   agencies: Agency[];
+  role: UserRole;
+  loggedInEmail: string | null;
+  supportedTicketIds: string[];
+  toasts: ToastMessage[];
+  setRole: (role: UserRole) => void;
+  loginAs: (email: string, role: UserRole) => void;
+  logout: () => void;
+  pushToast: (toast: Omit<ToastMessage, "id">) => void;
+  dismissToast: (id: string) => void;
   getAgencyById: (id: string) => Agency | undefined;
   createTicket: (input: CreateTicketInput) => Ticket;
+  supportTicket: (ticketId: string) => void;
   updateTicketStatus: (
     ticketId: string,
     nextStatus: TicketStatus,
@@ -66,6 +82,10 @@ function loadInitialTickets(): Ticket[] {
 export function CivitasProvider({ children }: { children: React.ReactNode }) {
   const [agencies] = useState<Agency[]>(SEED_AGENCIES);
   const [tickets, setTickets] = useState<Ticket[]>(loadInitialTickets);
+  const [role, setRole] = useState<UserRole>("PUBLIC");
+  const [loggedInEmail, setLoggedInEmail] = useState<string | null>(null);
+  const [supportedTicketIds, setSupportedTicketIds] = useState<string[]>([]);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
     try {
@@ -75,7 +95,60 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
     }
   }, [tickets]);
 
+  const dismissToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const pushToast = (toast: Omit<ToastMessage, "id">) => {
+    const id = `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
+    window.setTimeout(() => {
+      dismissToast(id);
+    }, 4000);
+  };
+
+  const loginAs = (email: string, nextRole: UserRole) => {
+    setLoggedInEmail(email);
+    setRole(nextRole);
+  };
+
+  const logout = () => {
+    setLoggedInEmail(null);
+    setRole("PUBLIC");
+    pushToast({
+      title: "Berhasil keluar dari sesi petugas",
+      variant: "info",
+    });
+  };
+
   const getAgencyById = (id: string) => agencies.find((a) => a.id === id);
+
+  const supportTicket = (ticketId: string) => {
+    const already = supportedTicketIds.includes(ticketId);
+    if (already) {
+      setSupportedTicketIds((prev) => prev.filter((id) => id !== ticketId));
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === ticketId
+            ? { ...t, supportCount: Math.max(0, t.supportCount - 1) }
+            : t,
+        ),
+      );
+      return;
+    }
+
+    setSupportedTicketIds((prev) => [...prev, ticketId]);
+    setTickets((prev) =>
+      prev.map((t) =>
+        t.id === ticketId ? { ...t, supportCount: t.supportCount + 1 } : t,
+      ),
+    );
+    pushToast({
+      title: "Dukungan laporan dicatat",
+      description: "Membantu memprioritaskan penanganan tanpa membuat duplikat.",
+      variant: "success",
+    });
+  };
 
   const createTicket = (input: CreateTicketInput): Ticket => {
     const triage = runSmartTriage(
@@ -100,6 +173,8 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
       previousHash: "GENESIS-CIVITAS-2026",
     });
 
+    const firstPreview = input.attachments?.find((a) => a.previewUrl)?.previewUrl;
+
     const newTicket: Ticket = {
       id: `ticket-${Date.now()}`,
       code,
@@ -107,7 +182,9 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
       description: input.description.trim(),
       category: input.category,
       location: input.location.trim(),
-      district: input.district,
+      kelurahan: input.kelurahan.trim(),
+      rtRw: input.rtRw?.trim() || "-",
+      district: input.district?.trim() || `Kel. ${input.kelurahan.trim()}`,
       agencyId: triage.agencyId,
       priority: triage.priority,
       status: "NEW",
@@ -120,9 +197,15 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
       slaHours: triage.slaHours,
       slaDeadline,
       transferCount: 0,
-      evidenceImage: input.evidenceImage,
-      evidenceCaption: input.evidenceCaption,
-      triageRuleSummary: `${triage.reason} → ${triage.agencyName} (SLA ${triage.slaHours} jam).`,
+      supportCount: 1,
+      evidenceImage: input.evidenceImage || firstPreview,
+      evidenceCaption:
+        input.evidenceCaption ||
+        (input.attachments && input.attachments.length > 0
+          ? `${input.attachments.length} berkas bukti dilampirkan pelapor`
+          : undefined),
+      attachments: input.attachments,
+      triageRuleSummary: `${triage.reason} (SLA ${triage.slaHours} jam).`,
       auditTrail: [genesisEvent],
     };
 
@@ -166,8 +249,7 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
           ...ticket,
           status: nextStatus,
           completedAt: isTerminal ? new Date().toISOString() : ticket.completedAt,
-          resolutionNote:
-            resolutionNote?.trim() || ticket.resolutionNote,
+          resolutionNote: resolutionNote?.trim() || ticket.resolutionNote,
           auditTrail: [...ticket.auditTrail, sealed],
         };
       }),
@@ -200,7 +282,6 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
           previousHash: lastEvent ? lastEvent.hash : "GENESIS-CIVITAS-2026",
         });
 
-        // Explicitly preserve slaDeadline & createdAt so SLA is never reset on transfer
         return {
           ...ticket,
           agencyId: targetAgencyId,
@@ -215,6 +296,7 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
   const resetDemoData = () => {
     const fresh = createSeedTickets();
     setTickets(fresh);
+    setSupportedTicketIds([]);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
     } catch {
@@ -227,8 +309,18 @@ export function CivitasProvider({ children }: { children: React.ReactNode }) {
       value={{
         tickets,
         agencies,
+        role,
+        loggedInEmail,
+        supportedTicketIds,
+        toasts,
+        setRole,
+        loginAs,
+        logout,
+        pushToast,
+        dismissToast,
         getAgencyById,
         createTicket,
+        supportTicket,
         updateTicketStatus,
         transferTicket,
         resetDemoData,

@@ -12,8 +12,7 @@ export const SEED_AGENCIES: Agency[] = [
     code: "PUPR",
     name: "Dinas Pekerjaan Umum & Penataan Ruang",
     shortName: "Dinas PUPR",
-    description:
-      "Perbaikan jalan berlubang, trotoar, jembatan lingkungan, dan normalisasi drainase kota.",
+    description: "Jalan berlubang, trotoar, jembatan, dan drainase kota.",
     keywords: [
       "jalan",
       "lubang",
@@ -25,6 +24,7 @@ export const SEED_AGENCIES: Agency[] = [
       "selokan",
       "jembatan",
       "ambles",
+      "amblas",
       "banjir",
     ],
     defaultSlaHours: 48,
@@ -35,18 +35,17 @@ export const SEED_AGENCIES: Agency[] = [
     code: "DISHUB",
     name: "Dinas Perhubungan",
     shortName: "Dinas Perhubungan",
-    description:
-      "Penerangan jalan umum (PJU), lampu lalu lintas, rambu jalan, marka, dan rekayasa lalu lintas.",
+    description: "Penerangan jalan umum (PJU), lampu lalu lintas, dan rambu.",
     keywords: [
       "lampu",
       "pju",
+      "kabel",
       "rambu",
       "traffic",
       "parkir",
       "macet",
       "marka",
       "halte",
-      "zebra cross",
       "gelap",
     ],
     defaultSlaHours: 36,
@@ -57,8 +56,7 @@ export const SEED_AGENCIES: Agency[] = [
     code: "DLH",
     name: "Dinas Lingkungan Hidup",
     shortName: "Dinas Lingkungan Hidup",
-    description:
-      "Pengangkutan sampah, kebersihan TPS, pemangkasan pohon rawan tumbang, dan pencemaran lingkungan.",
+    description: "Pengangkutan sampah, TPS, pohon tumbang, dan kebersihan taman.",
     keywords: [
       "sampah",
       "tps",
@@ -79,8 +77,7 @@ export const SEED_AGENCIES: Agency[] = [
     code: "PDAM",
     name: "PDAM Tirta Praja",
     shortName: "PDAM Tirta Praja",
-    description:
-      "Kebocoran pipa distribusi utama, gangguan aliran air bersih, dan kualitas air pelanggan.",
+    description: "Kebocoran pipa utama dan gangguan aliran air bersih.",
     keywords: [
       "air",
       "pipa",
@@ -98,10 +95,9 @@ export const SEED_AGENCIES: Agency[] = [
   {
     id: "dinkes",
     code: "DINKES",
-    name: "Dinas Kesehatan",
+    name: "Dinas Kesehatan & Layanan Sosial",
     shortName: "Dinas Kesehatan",
-    description:
-      "Layanan Puskesmas, fogging DBD, sanitasi fasilitas umum, dan respons kesehatan masyarakat.",
+    description: "Puskesmas, fogging DBD, sanitasi, dan bantuan sosial warga.",
     keywords: [
       "puskesmas",
       "fogging",
@@ -109,9 +105,9 @@ export const SEED_AGENCIES: Agency[] = [
       "nyamuk",
       "obat",
       "kesehatan",
-      "klinik",
+      "sosial",
+      "bantuan",
       "ambulans",
-      "antrean",
     ],
     defaultSlaHours: 36,
     isActive: true,
@@ -121,13 +117,11 @@ export const SEED_AGENCIES: Agency[] = [
     code: "SATPOLPP",
     name: "Satuan Polisi Pamong Praja",
     shortName: "Satpol PP",
-    description:
-      "Penertiban gangguan ketertiban umum, penggunaan fasilitas publik ilegal, dan keamanan lingkungan.",
+    description: "Penertiban gangguan ketertiban umum dan fasilitas publik.",
     keywords: [
       "ketertiban",
       "bising",
       "spanduk",
-      "trotoar dipakai",
       "liar",
       "gangguan",
       "penertiban",
@@ -177,9 +171,11 @@ export function createSeedTickets(): Ticket[] {
       title: "Perbaikan jalan berlubang dan penutup saluran Jl. Diponegoro",
       description:
         "Terdapat lubang sedalam 15 cm di jalur kiri dekat halte dan penutup saluran air yang pecah sehingga membahayakan pengendara motor saat hujan.",
-      category: "Jalan & Drainase",
+      category: "Jalan & Infrastruktur",
       location: "Jl. Diponegoro No. 48, depan Halte Taman Suropati",
       district: "Kec. Menteng",
+      kelurahan: "Menteng",
+      rtRw: "02/05",
       agencyId: "pupr",
       priority: "HIGH",
       status: "COMPLETED",
@@ -191,6 +187,7 @@ export function createSeedTickets(): Ticket[] {
       slaDeadline: hoursFrom(t1Created, 48),
       completedAt: hoursFrom(t1Created, 36),
       transferCount: 0,
+      supportCount: 14,
       evidenceImage: ROAD_REPAIR_IMAGE,
       evidenceCaption: "Dokumentasi pengaspalan dan pemasangan beton saluran baru oleh tim PUPR.",
       resolutionImage: ROAD_REPAIR_IMAGE,
@@ -237,12 +234,14 @@ export function createSeedTickets(): Ticket[] {
     {
       id: "ticket-2",
       code: "CIV-2026-002",
-      title: "Empat titik lampu PJU mati total di koridor Jl. Senopati",
+      title: "Empat titik lampu jalan mati dan kabel kendur di Jl. Senopati",
       description:
-        "Sejak tiga malam terakhir empat tiang lampu penerangan jalan umum padam total sepanjang 180 meter sehingga area penyeberangan sangat gelap.",
-      category: "Lampu Jalan & Lalu Lintas",
+        "Sejak tiga malam terakhir empat tiang lampu penerangan jalan umum padam total sepanjang 180 meter disertai kabel kendur sehingga area penyeberangan sangat gelap.",
+      category: "Lalu Lintas & Penerangan",
       location: "Jl. Senopati segmen Simpang Gunawarman",
       district: "Kec. Kebayoran Baru",
+      kelurahan: "Senayan",
+      rtRw: "04/02",
       agencyId: "dishub",
       priority: "HIGH",
       status: "IN_PROGRESS",
@@ -251,10 +250,11 @@ export function createSeedTickets(): Ticket[] {
       slaHours: 36,
       slaDeadline: hoursFrom(t2Created, 36),
       transferCount: 1,
+      supportCount: 23,
       evidenceImage: STREETLIGHT_IMAGE,
       evidenceCaption: "Pengujian jalur penerangan LED pada segmen koridor Senopati.",
       triageRuleSummary:
-        'Dialihkan dari Dinas PUPR ke Dinas Perhubungan sesuai kewenangan jaringan PJU (SLA awal tetap dipertahankan).',
+        "Dialihkan dari Dinas PUPR ke Dinas Perhubungan sesuai kewenangan jaringan PJU (SLA awal tetap dipertahankan).",
       auditTrail: buildChainedEvents("CIV-2026-002", [
         {
           id: "ev-201",
@@ -297,9 +297,11 @@ export function createSeedTickets(): Ticket[] {
       title: "Penumpukan sampah meluber di TPS Taman Tebet Timur",
       description:
         "Sampah rumah tangga belum terangkut sejak kemarin pagi sehingga menutup sebagian jalur pejalan kaki di samping taman bermain warga.",
-      category: "Kebersihan & Persampahan",
+      category: "Lingkungan & Kebersihan",
       location: "TPS Jl. Tebet Timur Dalam Raya No. 12",
       district: "Kec. Tebet",
+      kelurahan: "Tebet Timur",
+      rtRw: "06/03",
       agencyId: "dlh",
       priority: "HIGH",
       status: "COMPLETED",
@@ -311,6 +313,7 @@ export function createSeedTickets(): Ticket[] {
       slaDeadline: hoursFrom(t3Created, 24),
       completedAt: hoursFrom(t3Created, 15),
       transferCount: 0,
+      supportCount: 19,
       evidenceImage: WASTE_CLEANUP_IMAGE,
       evidenceCaption: "Kondisi taman dan TPS setelah pengangkutan armada DLH dan pembersihan.",
       resolutionImage: WASTE_CLEANUP_IMAGE,
@@ -351,9 +354,11 @@ export function createSeedTickets(): Ticket[] {
       title: "Kebocoran pipa distribusi air bersih di simpang Jl. KH Mas Mansyur",
       description:
         "Air bersih menyembur dari sambungan pipa bawah trotoar sejak dini hari dan membuat tekanan air warga sekitar melemah.",
-      category: "Air Bersih & Saluran PDAM",
+      category: "Jalan & Infrastruktur",
       location: "Simpang Jl. KH Mas Mansyur & Jl. Karet Tengsin",
       district: "Kec. Tanah Abang",
+      kelurahan: "Karet Tengsin",
+      rtRw: "01/04",
       agencyId: "pdam",
       priority: "URGENT",
       status: "IN_PROGRESS",
@@ -364,6 +369,7 @@ export function createSeedTickets(): Ticket[] {
       slaHours: 24,
       slaDeadline: hoursFrom(t4Created, 24),
       transferCount: 0,
+      supportCount: 11,
       triageRuleSummary:
         'Kata kunci "kebocoran", "pipa", "air" → PDAM Tirta Praja (Prioritas Darurat, SLA 24 jam).',
       auditTrail: buildChainedEvents("CIV-2026-004", [
@@ -400,9 +406,11 @@ export function createSeedTickets(): Ticket[] {
       title: "Permintaan fogging berkala pasca 3 kasus DBD di RW 05",
       description:
         "Warga melaporkan tiga kasus demam berdarah dalam seminggu terakhir di lingkungan padat RT 03 dan RT 04, mohon survei jentik dan fogging.",
-      category: "Fasilitas Kesehatan",
+      category: "Layanan Sosial",
       location: "Lingkungan RW 05, Kelurahan Utan Panjang",
       district: "Kec. Kemayoran",
+      kelurahan: "Utan Panjang",
+      rtRw: "03/05",
       agencyId: "dinkes",
       priority: "HIGH",
       status: "ACCEPTED",
@@ -411,6 +419,7 @@ export function createSeedTickets(): Ticket[] {
       slaHours: 36,
       slaDeadline: hoursFrom(t5Created, 36),
       transferCount: 0,
+      supportCount: 9,
       triageRuleSummary:
         'Kata kunci "fogging", "dbd" → Dinas Kesehatan (Prioritas Tinggi, SLA 36 jam).',
       auditTrail: buildChainedEvents("CIV-2026-005", [
@@ -441,6 +450,8 @@ export function createSeedTickets(): Ticket[] {
       category: "Ketertiban Umum",
       location: "Jl. Fatmawati Raya segmen Cipete Utara",
       district: "Kec. Cilandak",
+      kelurahan: "Cipete Utara",
+      rtRw: "05/07",
       agencyId: "satpolpp",
       priority: "MEDIUM",
       status: "COMPLETED",
@@ -450,6 +461,7 @@ export function createSeedTickets(): Ticket[] {
       slaDeadline: hoursFrom(t6Created, 36),
       completedAt: hoursFrom(t6Created, 30),
       transferCount: 1,
+      supportCount: 16,
       resolutionNote:
         "Operasi gabungan Satpol PP dan Dishub telah menertibkan 7 kendaraan dan memasang cone pembatas jalur sepeda.",
       triageRuleSummary:
@@ -495,9 +507,11 @@ export function createSeedTickets(): Ticket[] {
       title: "Saluran drainase tersumbat lumpur di Jl. HR Rasuna Said jalur lambat",
       description:
         "Mulut tali air tersumbat endapan lumpur dan daun kering sehingga setiap hujan deras muncul genangan setinggi 20 cm di jalur lambat.",
-      category: "Jalan & Drainase",
+      category: "Jalan & Infrastruktur",
       location: "Jl. HR Rasuna Said dekat Halte Kuningan Madya",
       district: "Kec. Setiabudi",
+      kelurahan: "Kuningan Timur",
+      rtRw: "02/01",
       agencyId: "pupr",
       priority: "MEDIUM",
       status: "NEW",
@@ -508,6 +522,7 @@ export function createSeedTickets(): Ticket[] {
       slaHours: 48,
       slaDeadline: hoursFrom(t7Created, 48),
       transferCount: 0,
+      supportCount: 7,
       triageRuleSummary:
         'Kata kunci "drainase", "tersumbat" → Dinas PUPR (Prioritas Sedang, SLA 48 jam).',
       auditTrail: buildChainedEvents("CIV-2026-007", [
@@ -524,12 +539,14 @@ export function createSeedTickets(): Ticket[] {
     {
       id: "ticket-8",
       code: "CIV-2026-008",
-      title: "Pemasangan lampu lalu lintas berkedip rusak di perempatan Cikini",
+      title: "Lampu lalu lintas berkedip rusak di perempatan Cikini",
       description:
         "Lampu pengatur arah utara mengalami kedipan kuning terus-menerus pada sore hari sehingga menyebabkan antrean panjang.",
-      category: "Lampu Jalan & Lalu Lintas",
+      category: "Lalu Lintas & Penerangan",
       location: "Simpang Jl. Cikini Raya & Jl. Raden Saleh",
       district: "Kec. Menteng",
+      kelurahan: "Cikini",
+      rtRw: "08/02",
       agencyId: "dishub",
       priority: "HIGH",
       status: "COMPLETED",
@@ -541,6 +558,7 @@ export function createSeedTickets(): Ticket[] {
       slaDeadline: hoursFrom(t8Created, 24),
       completedAt: hoursFrom(t8Created, 29),
       transferCount: 0,
+      supportCount: 12,
       resolutionNote:
         "Modul kontroler lampu lalu lintas diganti baru dan sinkronisasi fase kembali normal.",
       triageRuleSummary:

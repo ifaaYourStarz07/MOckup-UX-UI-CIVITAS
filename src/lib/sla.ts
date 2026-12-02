@@ -25,12 +25,12 @@ export const PRIORITY_LABELS: Record<TicketPriority, string> = {
 };
 
 export const CATEGORY_OPTIONS = [
-  "Jalan & Drainase",
-  "Lampu Jalan & Lalu Lintas",
-  "Kebersihan & Persampahan",
-  "Air Bersih & Saluran PDAM",
-  "Fasilitas Kesehatan",
+  "Jalan & Infrastruktur",
+  "Lalu Lintas & Penerangan",
+  "Lingkungan & Kebersihan",
   "Ketertiban Umum",
+  "Layanan Sosial",
+  "Lainnya",
 ];
 
 export const DISTRICT_OPTIONS = [
@@ -57,6 +57,13 @@ function formatDurationId(ms: number): string {
     return `${hours} jam ${mins} mnt`;
   }
   return `${Math.max(1, mins)} menit`;
+}
+
+export function formatSlaHoursLabel(hours: number): string {
+  if (hours >= 24 && hours % 24 === 0) {
+    return `${hours} jam (${hours / 24} hari)`;
+  }
+  return `${hours} jam`;
 }
 
 export function getSlaMetrics(ticket: Ticket, nowMs = Date.now()): SlaMetrics {
@@ -141,10 +148,12 @@ const URGENT_KEYWORDS = [
   "darurat",
   "bahaya",
   "ambles",
+  "amblas",
+  "kabel putus",
   "longsor",
   "banjir",
   "kecelakaan",
-  "kebocoran besar",
+  "kebocoran",
   "korsleting",
   "pohon tumbang",
   "meledak",
@@ -152,6 +161,7 @@ const URGENT_KEYWORDS = [
 
 const HIGH_KEYWORDS = [
   "berlubang",
+  "lampu jalan mati",
   "mati total",
   "gelap",
   "tersumbat",
@@ -163,12 +173,17 @@ const HIGH_KEYWORDS = [
 ];
 
 const CATEGORY_TO_AGENCY: Record<string, string> = {
+  "Jalan & Infrastruktur": "pupr",
   "Jalan & Drainase": "pupr",
+  "Lalu Lintas & Penerangan": "dishub",
   "Lampu Jalan & Lalu Lintas": "dishub",
+  "Lingkungan & Kebersihan": "dlh",
   "Kebersihan & Persampahan": "dlh",
+  "Ketertiban Umum": "satpolpp",
+  "Layanan Sosial": "dinkes",
   "Air Bersih & Saluran PDAM": "pdam",
   "Fasilitas Kesehatan": "dinkes",
-  "Ketertiban Umum": "satpolpp",
+  Lainnya: "pupr",
 };
 
 export function runSmartTriage(
@@ -201,10 +216,10 @@ export function runSmartTriage(
 
   if (urgentHits.length > 0) {
     priority = "URGENT";
-    slaHours = Math.min(24, Math.round(bestAgency.defaultSlaHours * 0.5));
+    slaHours = Math.min(12, Math.round(bestAgency.defaultSlaHours * 0.35));
   } else if (highHits.length > 0) {
     priority = "HIGH";
-    slaHours = Math.min(36, Math.round(bestAgency.defaultSlaHours * 0.75));
+    slaHours = Math.min(24, Math.round(bestAgency.defaultSlaHours * 0.65));
   } else if (combined.trim().length < 25) {
     priority = "LOW";
     slaHours = bestAgency.defaultSlaHours;
@@ -213,10 +228,11 @@ export function runSmartTriage(
   const allMatched = [...new Set([...matchedKeywords, ...urgentHits, ...highHits])];
   const reason =
     allMatched.length > 0
-      ? `Terdeteksi kata kunci "${allMatched.slice(0, 3).join('", "')}" pada kategori ${category}.`
-      : `Diarahkan berdasarkan kategori "${category}" dengan target SLA standar instansi.`;
+      ? `Kata kunci "${allMatched.slice(0, 3).join('", "')}" mengarahkan laporan ke ${bestAgency.shortName}.`
+      : `Diarahkan sesuai kategori ${category} dengan standar SLA instansi.`;
 
   return {
+    category,
     agencyId: bestAgency.id,
     agencyName: bestAgency.name,
     agencyCode: bestAgency.code,
@@ -226,6 +242,64 @@ export function runSmartTriage(
     matchedKeywords: allMatched,
     reason,
   };
+}
+
+const STOPWORDS = new Set([
+  "yang",
+  "dan",
+  "di",
+  "ke",
+  "dari",
+  "pada",
+  "untuk",
+  "dengan",
+  "tidak",
+  "ada",
+  "terdapat",
+  "dekat",
+  "depan",
+  "jalan",
+  "warga",
+  "mohon",
+  "segera",
+]);
+
+function tokenize(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
+}
+
+export function findSimilarTickets(
+  title: string,
+  description: string,
+  category: string,
+  tickets: Ticket[],
+): Ticket[] {
+  const inputTokens = new Set(tokenize(`${title} ${description}`));
+  if (inputTokens.size === 0) return [];
+
+  const scored = tickets
+    .filter((t) => t.status !== "REJECTED")
+    .map((ticket) => {
+      const targetTokens = tokenize(
+        `${ticket.title} ${ticket.description} ${ticket.location}`,
+      );
+      let overlap = 0;
+      for (const tok of targetTokens) {
+        if (inputTokens.has(tok)) overlap += 1;
+      }
+      const sameCategory = ticket.category === category ? 1 : 0;
+      return { ticket, score: overlap * 2 + sameCategory, overlap };
+    })
+    .filter((item) => item.overlap >= 1 && item.score >= 3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2)
+    .map((item) => item.ticket);
+
+  return scored;
 }
 
 export function buildAuditPayload(

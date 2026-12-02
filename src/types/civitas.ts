@@ -14,6 +14,15 @@ export type SlaHealth =
   | "COMPLETED_ONTIME"
   | "COMPLETED_LATE";
 
+export type UserRole = "PUBLIC" | "OFFICER" | "ADMIN";
+
+export interface TicketAttachment {
+  name: string;
+  sizeKb: number;
+  type: string;
+  previewUrl?: string;
+}
+
 export interface Agency {
   id: string;
   code: string;
@@ -51,6 +60,8 @@ export interface Ticket {
   category: string;
   location: string;
   district: string;
+  kelurahan?: string;
+  rtRw?: string;
   agencyId: string;
   priority: TicketPriority;
   status: TicketStatus;
@@ -62,8 +73,10 @@ export interface Ticket {
   slaDeadline: string;
   completedAt?: string;
   transferCount: number;
+  supportCount: number;
   evidenceImage?: string;
   evidenceCaption?: string;
+  attachments?: TicketAttachment[];
   resolutionImage?: string;
   resolutionNote?: string;
   triageRuleSummary: string;
@@ -79,6 +92,7 @@ export interface SlaMetrics {
 }
 
 export interface TriageResult {
+  category: string;
   agencyId: string;
   agencyName: string;
   agencyCode: string;
@@ -89,9 +103,17 @@ export interface TriageResult {
   reason: string;
 }
 
+export interface ToastMessage {
+  id: string;
+  title: string;
+  description?: string;
+  variant?: "success" | "info" | "error";
+}
+
 export type AppRoute =
   | { page: "landing" }
   | { page: "report" }
   | { page: "track"; code?: string }
   | { page: "transparency"; agencyFilter?: string }
+  | { page: "login" }
   | { page: "portal" };

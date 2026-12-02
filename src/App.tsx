@@ -7,10 +7,12 @@ import { useEffect, useState } from "react";
 import { CivitasProvider } from "./context/CivitasContext";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
+import { ToastContainer } from "./components/ToastContainer";
 import { LandingPage } from "./pages/LandingPage";
 import { ReportPage } from "./pages/ReportPage";
 import { TrackPage } from "./pages/TrackPage";
 import { TransparencyPage } from "./pages/TransparencyPage";
+import { LoginPage } from "./pages/LoginPage";
 import { PortalPage } from "./pages/PortalPage";
 import { AppRoute } from "./types/civitas";
 
@@ -30,10 +32,14 @@ function parseHashRoute(): AppRoute {
       agencyFilter: params.get("agency") || undefined,
     };
   }
+  if (hash.startsWith("/login")) {
+    return { page: "login" };
+  }
   if (
     hash.startsWith("/portal") ||
     hash.startsWith("/demo") ||
-    hash.startsWith("/login")
+    hash.startsWith("/officer") ||
+    hash.startsWith("/admin")
   ) {
     return { page: "portal" };
   }
@@ -52,6 +58,8 @@ function routeToHash(route: AppRoute): string {
       return route.agencyFilter
         ? `#/transparency?agency=${encodeURIComponent(route.agencyFilter)}`
         : "#/transparency";
+    case "login":
+      return "#/login";
     case "portal":
       return "#/portal";
     default:
@@ -101,12 +109,14 @@ export default function App() {
               onNavigate={handleNavigate}
             />
           )}
+          {route.page === "login" && <LoginPage onNavigate={handleNavigate} />}
           {route.page === "portal" && (
             <PortalPage onNavigate={handleNavigate} />
           )}
         </main>
 
         <Footer onNavigate={handleNavigate} />
+        <ToastContainer />
       </div>
     </CivitasProvider>
   );
