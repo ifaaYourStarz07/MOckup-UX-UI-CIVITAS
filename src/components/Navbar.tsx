@@ -8,7 +8,6 @@ interface NavbarProps {
 
 const PUBLIC_NAV = [
   { label: "Beranda", path: "/" },
-  { label: "Buat Laporan", path: "/report" },
   { label: "Lacak Laporan", path: "/track" },
   { label: "Transparansi", path: "/transparency" },
   { label: "Demo", path: "/demo" },
@@ -34,7 +33,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
         <button
           type="button"
           onClick={() => handleNav("/")}
-          className="inline-flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight text-[#010038] whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2.5 rounded-md font-display text-lg font-extrabold tracking-tight text-[#010038] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2"
         >
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#010038] text-[#F39422]">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -65,7 +64,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                 key={item.path}
                 type="button"
                 onClick={() => handleNav(item.path)}
-                className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative rounded py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2 ${
                   active
                     ? "text-[#010038] font-semibold"
                     : "text-[#4C5775] hover:text-[#293A80]"
@@ -88,14 +87,14 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           <button
             type="button"
             onClick={() => handleNav("/login")}
-            className="hidden sm:inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-[#293A80] transition-colors hover:bg-[#F6F8FC] hover:text-[#010038] whitespace-nowrap cursor-pointer"
+            className="hidden sm:inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-[#293A80] transition-colors hover:bg-[#F6F8FC] hover:text-[#010038] whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2"
           >
             Login Staf
           </button>
           <button
             type="button"
             onClick={() => handleNav("/report")}
-            className="hidden sm:inline-flex items-center rounded-lg bg-[#F39422] px-4 py-2 text-sm font-semibold text-[#010038] transition-colors hover:bg-[#e18516] whitespace-nowrap cursor-pointer"
+            className="hidden sm:inline-flex items-center rounded-lg bg-[#FCA311] px-4 py-2 text-sm font-semibold text-[#14213D] transition-colors hover:bg-[#FCA311]/90 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2"
           >
             Buat Laporan
           </button>
@@ -104,9 +103,9 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
             aria-expanded={mobileOpen}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DCE3F1] text-[#010038] lg:hidden cursor-pointer"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DCE3F1] text-[#010038] lg:hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -122,7 +121,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                   key={item.path}
                   type="button"
                   onClick={() => handleNav(item.path)}
-                  className={`flex min-h-[44px] items-center rounded-lg px-3 text-left text-sm font-medium cursor-pointer ${
+                  className={`flex min-h-[44px] items-center rounded-lg px-3 text-left text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2 ${
                     active
                       ? "bg-[#293A80]/8 text-[#010038] font-semibold"
                       : "text-[#4C5775] hover:bg-[#F6F8FC]"
@@ -136,14 +135,14 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
               <button
                 type="button"
                 onClick={() => handleNav("/login")}
-                className="flex min-h-[44px] items-center justify-center rounded-lg border border-[#DCE3F1] text-sm font-semibold text-[#293A80] cursor-pointer"
+                className="flex min-h-[44px] items-center justify-center rounded-lg border border-[#DCE3F1] text-sm font-semibold text-[#293A80] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2"
               >
                 Login Staf
               </button>
               <button
                 type="button"
                 onClick={() => handleNav("/report")}
-                className="flex min-h-[44px] items-center justify-center rounded-lg bg-[#F39422] text-sm font-semibold text-[#010038] cursor-pointer"
+                className="flex min-h-[44px] items-center justify-center rounded-lg bg-[#FCA311] text-sm font-semibold text-[#14213D] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-2"
               >
                 Buat Laporan
               </button>
